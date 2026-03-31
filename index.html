@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Manager Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex items-center justify-center p-6 font-sans">
+
+    <div class="w-full max-w-md bg-slate-800 rounded-2xl shadow-2xl border border-slate-700 p-8">
+        <h1 class="text-3xl font-extrabold mb-8 text-center bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
+            Task Manager
+        </h1>
+
+        <!-- 🔑 AUTH SECTION -->
+        <div id="authSection" class="space-y-4">
+            <div class="space-y-2">
+                <input type="text" id="username" placeholder="Username" class="w-full bg-slate-900 border border-slate-700 p-3 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none transition">
+                <input type="password" id="password" placeholder="Password" class="w-full bg-slate-900 border border-slate-700 p-3 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none transition">
+            </div>
+            <div class="flex gap-3">
+                <button onclick="handleAuth('login')" class="flex-1 bg-cyan-600 hover:bg-cyan-500 p-3 rounded-xl font-bold transition transform active:scale-95">Login</button>
+                <button onclick="handleAuth('register')" class="flex-1 bg-slate-700 hover:bg-slate-600 p-3 rounded-xl font-bold transition transform active:scale-95">Register</button>
+            </div>
+        </div>
+
+        <!-- 📋 TASK SECTION (Hidden until login) -->
+        <div id="taskSection" class="hidden space-y-6">
+            <div class="flex gap-2">
+                <input type="text" id="taskTitle" placeholder="What's next?" class="flex-1 bg-slate-900 border border-slate-700 p-3 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none">
+                <button onclick="addTask()" class="bg-cyan-600 hover:bg-cyan-500 px-6 rounded-xl font-black text-xl">+</button>
+            </div>
+            
+            <div class="max-h-64 overflow-y-auto pr-2 custom-scrollbar">
+                <ul id="taskList" class="space-y-3"></ul>
+            </div>
+
+            <div class="pt-4 border-t border-slate-700 flex justify-between items-center">
+                <span id="userDisplay" class="text-slate-400 text-sm"></span>
+                <button onclick="logout()" class="text-red-400 hover:text-red-300 text-sm font-semibold transition">Logout</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+        let token = localStorage.getItem('token');
+
+        // Check if already logged in
+        if (token) setupDashboard();
+
+        async function handleAuth(type) {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            if(!username || !password) return alert("Fill everything, dude!");
+
+            try {
+                const res = await fetch(`${API_BASE}/auth/${type}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    if (type === 'login') {
+                        localStorage.setItem('token', data.token);
+                        token = data.token;
+                        setupDashboard();
+                    } else {
+                        alert("Registered! Now Login.");
+                    }
+                } else {
+                    alert(data.message || "Auth failed!");
+                }
+            } catch (err) { alert("Server is ghosting you. Check if it's running!"); }
+        }
+
+        function setupDashboard() {
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('taskSection').classList.remove('hidden');
+            fetchTasks();
+        }
+
+        async function fetchTasks() {
+            try {
+                const res = await fetch(`${API_BASE}/tasks`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const tasks = await res.json();
+                const list = document.getElementById('taskList');
+                
+                list.innerHTML = tasks.length ? tasks.map(t => `
+                    <li class="bg-slate-900 p-4 rounded-xl border border-slate-700 flex justify-between items-center group animate-fade-in">
+                        <span class="font-medium">${t.title}</span>
+                    </li>
+                `).join('') : '<p class="text-center text-slate-500 py-4">No tasks yet. Relax! 😎</p>';
+            } catch (e) { logout(); }
+        }
+
+        async function addTask() {
+            const title = document.getElementById('taskTitle').value;
+            if (!title) return;
+
+            const res = await fetch(`${API_BASE}/tasks`, {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ title })
+            });
+
+            if (res.ok) {
+                document.getElementById('taskTitle').value = '';
+                fetchTasks();
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            location.reload();
+        }
+    </script>
+
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fade-in 0.3s ease-out forwards; }
+    </style>
+</body>
+</html>

@@ -1,72 +1,68 @@
+require('dotenv').config();
 const express = require('express');
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const swaggerUi = require('swagger-ui-express');
+const swaggerJsdoc = require('swagger-jsdoc');
 const cors = require('cors');
+const path = require('path'); // Added for file paths
+const connectDB = require('./config/db');
+
+// Import Routes
+const authRoutes = require('./routes/authRoutes');
+const taskRoutes = require('./routes/taskRoutes');
 
 const app = express();
+
+// Database Connection
+connectDB();
+
+// Middleware
 app.use(express.json());
 app.use(cors());
 
-const JWT_SECRET = 'shiva_secret_123';
+// ==========================================
+// 🏠 SERVE THE UI (HTML FILE - FALLBACK)
+// ==========================================
+// Point to the root directory for the static index.html
+app.use(express.static(path.join(__dirname, '..')));
 
 // ==========================================
-// 📑 MANUAL SWAGGER DEFINITION (Cannot Fail)
+// 📑 SWAGGER SETUP
 // ==========================================
-const swaggerDocument = {
-  openapi: '3.0.0',
-  info: { title: 'Task Manager API', version: '1.0.0' },
-  paths: {
-    '/api/auth/register': {
-      post: {
-        tags: ['Auth'],
-        requestBody: {
-          content: { 'application/json': { schema: { type: 'object', properties: { username: { type: 'string' }, password: { type: 'string' } } } } }
-        },
-        responses: { 201: { description: 'Created' } }
-      }
+const swaggerOptions = {
+  definition: {
+    openapi: '3.0.0',
+    info: {
+      title: 'Task Manager API',
+      version: '1.0.0',
+      description: 'Professional Task Management API with JWT Auth',
     },
-    '/api/auth/login': {
-      post: {
-        tags: ['Auth'],
-        requestBody: {
-          content: { 'application/json': { schema: { type: 'object', properties: { username: { type: 'string' }, password: { type: 'string' } } } } }
-        },
-        responses: { 200: { description: 'Returns Token' } }
-      }
-    }
-  }
+    servers: [{ url: 'http://localhost:5000' }],
+    components: {
+      securitySchemes: {
+        bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      },
+    },
+  },
+  apis: ['./routes/*.js'], 
 };
 
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+const swaggerSpec = swaggerJsdoc(swaggerOptions);
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // ==========================================
-// 🚀 DB & ROUTES
+// 🚀 API ROUTES
 // ==========================================
-mongoose.connect('mongodb://localhost:27017/taskManager').then(() => console.log("✅ DB Connected"));
+app.use('/api/auth', authRoutes);
+app.use('/api/tasks', taskRoutes);
 
-const User = mongoose.model('User', new mongoose.Schema({
-  username: { type: String, required: true, unique: true },
-  password: { type: String, required: true }
-}));
-
-app.post('/api/auth/register', async (req, res) => {
-  const hashedPassword = await bcrypt.hash(req.body.password, 10);
-  const user = new User({ username: req.body.username, password: hashedPassword });
-  await user.save();
-  res.status(201).json({ message: "User created!" });
+// Main Route: Show the UI
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, '..', 'index.html'));
 });
 
-app.post('/api/auth/login', async (req, res) => {
-  const user = await User.findOne({ username: req.body.username });
-  if (!user || !(await bcrypt.compare(req.body.password, user.password))) return res.status(400).send("Fail");
-  const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: '1h' });
-  res.json({ token });
-});
-
-app.get('/', (req, res) => res.redirect('/api-docs'));
-
-app.listen(5000, () => {
-    console.log(`\n🚀 API is Live! Check it here: http://localhost:5000/api-docs\n`);
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+    console.log(`\n✅ Full Stack App is Live!`);
+    console.log(`🏠 UI Home: http://localhost:${PORT}`);
+    console.log(`📖 Swagger: http://localhost:${PORT}/api-docs\n`);
 });

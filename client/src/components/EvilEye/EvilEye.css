@@ -1,0 +1,48 @@
+.evil-eye-container {
+  width: 400px;
+  height: 400px;
+  max-width: 100vw;
+  max-height: 100vh;
+  position: relative;
+  margin: 0 auto;
+  transition: transform 0.3s ease;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.evil-eye-container:hover {
+  transform: scale(1.05);
+}
+
+.evil-eye-container canvas {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 50%;
+  box-shadow: 0 0 100px rgba(255, 111, 55, 0.15);
+}
+
+.eye-label {
+  position: absolute;
+  bottom: -40px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: 0.3rem;
+  text-transform: uppercase;
+  color: #FF6F37;
+  opacity: 0.6;
+  transition: all 0.3s;
+  text-shadow: 0 0 10px rgba(255, 111, 55, 0.5);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.evil-eye-container:hover .eye-label {
+  opacity: 1;
+  letter-spacing: 0.4rem;
+  text-shadow: 0 0 20px rgba(255, 111, 55, 0.8);
+}
